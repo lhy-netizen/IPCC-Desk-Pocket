@@ -1,0 +1,39 @@
+name: Publish verified Pocket 0.15 IPA
+on:
+  push:
+    branches: ["publish-ipa-v0.15"]
+permissions:
+  contents: write
+concurrency: publish-pocket-0-15
+jobs:
+  publish:
+    if: github.repository == 'lhy-netizen/IPCC-Desk-Pocket' && github.ref == 'refs/heads/publish-ipa-v0.15'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check exact artifact and create prerelease without overwriting an existing release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: lhy-netizen/IPCC-Desk-Pocket
+        run: |
+          set -euo pipefail
+          file=IPCC-Desk-Pocket-0.15.ipa
+          gh api "repos/$GH_REPO/git/blobs/de116876ee878c5b5f872587636427ad14607d69" --jq .content | base64 --decode > "$file"
+          echo "ad6444aa95fc5ce5ea8fb00687d7fbf84a1659fdad3efd41c209da780d0940ac  $file" | sha256sum -c -
+          unzip -tq "$file"
+          cat > release-notes.md <<'NOTES'
+          **实验版，换包可能导致电话无法呼出或接听、短信或移动数据中断。** 已有 5G 下呼出失败的反馈。请保留备用通信方式，日常主力线路建议沿用原配置。
+
+          1. 查看[机型和系统构建号](https://github.com/lhy-netizen/IPCC-Desk-Pocket/blob/44b2b438ffc03d9c6716c60fcf87e7b8fe3f6711/docs/COMPATIBILITY.md)。仅匹配指定构建的 iPhone 18 Pro、18 Pro Max 和 Duo。**不支持 iPhone 17 系列。**
+          2. 在下方 Assets 下载 `IPCC-Desk-Pocket-0.15.ipa`。这是未签名的 iOS 应用，需要用自己的账户签名并侧载。首次配对可能需要电脑。
+          3. 按[初次使用指南](https://github.com/lhy-netizen/IPCC-Desk-Pocket/blob/44b2b438ffc03d9c6716c60fcf87e7b8fe3f6711/docs/USAGE.md)导入本机的配对记录，在可信 Wi-Fi 下先做只读检查。不要分享配对文件或签名材料。若读取失败或上次提交仍待核对，请停止操作。
+
+          应用包含匹配用的运营商资源和本机回环测试配置。请勿将回环示例用于远程连接。换包成功也不能保证 5G SA、载波聚合、语音或重启后保留。前台自动模式默认关闭，纯蜂窝连接可能失败。
+
+          [源码和第三方组件说明](https://github.com/lhy-netizen/IPCC-Desk-Pocket/blob/44b2b438ffc03d9c6716c60fcf87e7b8fe3f6711/docs/BUILD.md) · 主程序 AGPL-3.0
+
+          IPA SHA-256 `ad6444aa95fc5ce5ea8fb00687d7fbf84a1659fdad3efd41c209da780d0940ac`
+          NOTES
+          gh release create v0.15 "$file" --repo "$GH_REPO" --target 44b2b438ffc03d9c6716c60fcf87e7b8fe3f6711 \
+            --prerelease --title 'IPCC Desk Pocket 0.15 · iOS 实验版' --notes-file release-notes.md
